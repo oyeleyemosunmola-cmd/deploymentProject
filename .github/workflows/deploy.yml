@@ -1,0 +1,120 @@
+name: Deploy to AWS
+
+on:
+  push:
+    branches:
+      - develop    # Triggers staging deployment
+      - main       # Triggers production deployment
+  workflow_dispatch:  # Allows manual triggering from GitHub UI
+
+env:
+  AWS_REGION: us-east-1
+
+jobs:
+  deploy-staging:
+    name: Deploy to Staging
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: https://${{ steps.deploy.outputs.public_dns }}/hello
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.5.6
+          terraform_wrapper: false
+
+      - name: Terraform Init
+        working-directory: ./terraform
+        run: terraform init
+
+      - name: Select Staging Workspace
+        working-directory: ./terraform
+        run: |
+          terraform workspace select staging || terraform workspace new staging
+
+      - name: Terraform Plan
+        working-directory: ./terraform
+        run: terraform plan -var-file="staging.tfvars" -no-color
+        continue-on-error: true
+
+      - name: Terraform Apply
+        id: deploy
+        working-directory: ./terraform
+        run: |
+          terraform apply -var-file="staging.tfvars" -auto-approve
+          echo "public_dns=$(terraform output -raw public_dns)" >> $GITHUB_OUTPUT
+
+      - name: Deployment Summary
+        run: |
+          echo "### ✅ Staging Deployment Successful!" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Environment:** Staging" >> $GITHUB_STEP_SUMMARY
+          echo "**URL:** https://${{ steps.deploy.outputs.public_dns }}/hello" >> $GITHUB_STEP_SUMMARY
+          echo "**Commit:** ${{ github.sha }}" >> $GITHUB_STEP_SUMMARY
+
+  deploy-production:
+    name: Deploy to Production
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://${{ steps.deploy.outputs.public_dns }}/hello
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.5.6
+          terraform_wrapper: false
+
+      - name: Terraform Init
+        working-directory: ./terraform
+        run: terraform init
+
+      - name: Select Production Workspace
+        working-directory: ./terraform
+        run: |
+          terraform workspace select production || terraform workspace new production
+
+      - name: Terraform Plan
+        working-directory: ./terraform
+        run: terraform plan -var-file="production.tfvars" -no-color
+        continue-on-error: true
+
+      - name: Terraform Apply
+        id: deploy
+        working-directory: ./terraform
+        run: |
+          terraform apply -var-file="production.tfvars" -auto-approve
+          echo "public_dns=$(terraform output -raw public_dns)" >> $GITHUB_OUTPUT
+
+      - name: Deployment Summary
+        run: |
+          echo "### 🚀 Production Deployment Successful!" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Environment:** Production" >> $GITHUB_STEP_SUMMARY
+          echo "**URL:** https://${{ steps.deploy.outputs.public_dns }}/hello" >> $GITHUB_STEP_SUMMARY
+          echo "**Commit:** ${{ github.sha }}" >> $GITHUB_STEP_SUMMARY
