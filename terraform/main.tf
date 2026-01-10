@@ -6,6 +6,14 @@ terraform {
       version = "~> 5.0"
     }
   }
+
+  backend "s3" {
+    bucket         = "hello-svc-terraform-state-502867101102"
+    key            = "terraform.tfstate"
+    region         = "us-east-1"
+    dynamodb_table = "hello-svc-terraform-locks"
+    encrypt        = true
+  }
 }
 
 provider "aws" {
