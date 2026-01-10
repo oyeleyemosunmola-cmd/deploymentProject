@@ -32,3 +32,9 @@ packer/manifest.json
 # Environment
 .env
 .env.local
+
+# Documentation (kept locally, not in repo)
+README.md
+DEPLOYMENT.md
+CI-CD-SETUP.md
+terraform/README.md
