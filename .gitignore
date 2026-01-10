@@ -3,6 +3,8 @@
 *.tfstate
 *.tfstate.*
 *.tfvars
+!terraform/staging.tfvars
+!terraform/production.tfvars
 .terraform.lock.hcl
 
 # Packer
